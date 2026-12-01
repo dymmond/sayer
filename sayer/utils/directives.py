@@ -207,7 +207,7 @@ def _find_directives_from_path(
                     restore_prefixes.add(name)
                     _save_prefixes(original_modules, name)
                 sys.modules[name] = module
-                if (loader := getattr(spec, "loader", None)) is not None:
+                if (loader := spec.loader) is not None:
                     try:
                         loader.exec_module(module)
                     except BaseException:
@@ -223,7 +223,7 @@ def _find_directives_from_path(
                 # save only when the module based directive scan is active
                 if save_non_package_modules:
                     sys.modules[name] = module
-                if (loader := getattr(spec, "loader", None)) is not None:
+                if (loader := spec.loader) is not None:
                     try:
                         loader.exec_module(module)
                     except BaseException:

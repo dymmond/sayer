@@ -90,6 +90,18 @@ def _save_prefixes(originals: dict[str, ModuleType], prefix: str) -> None:
                 originals[k] = sys.modules.pop(k)
 
 
+def _fail_restore_prefix(originals: dict[str, ModuleType], prefix: str) -> None:
+    """Restore original ModuleType and remove them from originals. For error recovery."""
+    prefix_dot = f"{prefix}."
+    # clean imports
+    for k in list(sys.modules.keys()):
+        if k == prefix or k.startswith(prefix_dot):
+            sys.modules.pop(k, None)
+    for k in list(originals.keys()):
+        if k == prefix or k.startswith(prefix_dot):
+            sys.modules[k] = originals.pop(k)
+
+
 def _restore_modules(
     originals: dict[str, ModuleType], prefixes: set[str], amount_prefix_parts_plus_one: int
 ) -> None:
@@ -200,7 +212,7 @@ def _find_directives_from_path(
                         loader.exec_module(module)
                     except BaseException:
                         # cleanup partial module
-                        del sys.modules[name]
+                        _fail_restore_prefix(original_modules, name)
                         raise
             # check if it should be scanned for directives
             if not any(_match_path_against_glob(relative, pattern) for pattern in patterns):

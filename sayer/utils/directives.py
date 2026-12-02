@@ -199,11 +199,13 @@ def _find_directives_from_path(
                     if ispkg:
                         # packages have an injected /__init__.py
                         count_parts -= 1
+                restore_on_error = False
                 if (
                     cleanup_imports
                     and count_parts == amount_prefix_parts_plus_one
                     and name not in restore_prefixes
                 ):
+                    restore_on_error = True
                     restore_prefixes.add(name)
                     _save_prefixes(original_modules, name)
                 sys.modules[name] = module
@@ -212,7 +214,10 @@ def _find_directives_from_path(
                         loader.exec_module(module)
                     except BaseException:
                         # cleanup partial module
-                        _fail_restore_prefix(original_modules, name)
+                        if restore_on_error:
+                            _fail_restore_prefix(original_modules, name)
+                        else:
+                            del sys.modules[name]
                         raise
             # check if it should be scanned for directives
             if not any(_match_path_against_glob(relative, pattern) for pattern in patterns):

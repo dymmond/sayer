@@ -217,7 +217,7 @@ def _find_directives_from_path(
                         if restore_on_error:
                             _fail_restore_prefix(original_modules, name)
                         else:
-                            del sys.modules[name]
+                            sys.modules.pop(name, None)
                         raise
             # check if it should be scanned for directives
             if not any(_match_path_against_glob(relative, pattern) for pattern in patterns):

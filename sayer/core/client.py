@@ -1,5 +1,5 @@
 import sayer.cli.docs  # noqa
-from sayer.__version__ import get_version
+from sayer import __version__
 from sayer.app import Sayer
 from sayer.core.commands.sayer import SayerCommand, wrap_click_command
 from sayer.core.engine import get_commands, get_groups
@@ -15,7 +15,7 @@ app = Sayer(
     name="sayer",
     help=help_text,
     add_version_option=True,
-    version=get_version(),
+    version=__version__,
 )
 
 # 1️⃣ Wrap and add all *top-level* commands

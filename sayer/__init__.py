@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from monkay import Monkay
 
-from .__version__ import get_version
+from .__version__ import __version__
 
 if TYPE_CHECKING:
     from sayer.core.groups.sayer import SayerGroup
@@ -16,8 +16,6 @@ if TYPE_CHECKING:
     from .utils.loader import load_commands_from
     from .utils.ui import echo, error, info, success, warning
     from .utils.ui_helpers import confirm, progress, table
-
-__version__ = get_version()
 
 monkay: Monkay = Monkay(
     globals(),
@@ -70,4 +68,5 @@ __all__ = [
     "echo",
     "SayerGroup",
     "SayerCommand",
+    "__version__",
 ]

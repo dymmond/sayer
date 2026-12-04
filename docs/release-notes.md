@@ -2,6 +2,10 @@
 
 ## 0.8.3
 
+### Changed
+
+- Remove `get_version` function. Use plain `__version__` tuple instead.
+
 ### Fixed
 
 - Cleanup partial packages (error during import).

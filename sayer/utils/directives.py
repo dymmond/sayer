@@ -90,6 +90,18 @@ def _save_prefixes(originals: dict[str, ModuleType], prefix: str) -> None:
                 originals[k] = sys.modules.pop(k)
 
 
+def _fail_restore_prefix(originals: dict[str, ModuleType], prefix: str) -> None:
+    """Restore original ModuleType and remove them from originals. For error recovery."""
+    prefix_dot = f"{prefix}."
+    # clean imports
+    for k in list(sys.modules.keys()):
+        if k == prefix or k.startswith(prefix_dot):
+            sys.modules.pop(k, None)
+    for k in list(originals.keys()):
+        if k == prefix or k.startswith(prefix_dot):
+            sys.modules[k] = originals.pop(k)
+
+
 def _restore_modules(
     originals: dict[str, ModuleType], prefixes: set[str], amount_prefix_parts_plus_one: int
 ) -> None:
@@ -153,6 +165,9 @@ def _find_directives_from_path(
             if name.rsplit(".", 1)[-1].startswith("_"):
                 continue
             spec = finder.find_spec(name, None)
+            # ignore invalid
+            if spec is None or spec.origin is None:
+                continue
             full_name_str = spec.origin
             relative = cast("RelativePath", Path(full_name_str).relative_to(root))
             count_parts: int | None = None
@@ -184,16 +199,26 @@ def _find_directives_from_path(
                     if ispkg:
                         # packages have an injected /__init__.py
                         count_parts -= 1
+                restore_on_error = False
                 if (
                     cleanup_imports
                     and count_parts == amount_prefix_parts_plus_one
                     and name not in restore_prefixes
                 ):
+                    restore_on_error = True
                     restore_prefixes.add(name)
                     _save_prefixes(original_modules, name)
                 sys.modules[name] = module
-                if spec.loader is not None:
-                    spec.loader.exec_module(module)
+                if (loader := spec.loader) is not None:
+                    try:
+                        loader.exec_module(module)
+                    except BaseException:
+                        # cleanup partial module
+                        if restore_on_error:
+                            _fail_restore_prefix(original_modules, name)
+                        else:
+                            sys.modules.pop(name, None)
+                        raise
             # check if it should be scanned for directives
             if not any(_match_path_against_glob(relative, pattern) for pattern in patterns):
                 continue
@@ -203,9 +228,9 @@ def _find_directives_from_path(
                 # save only when the module based directive scan is active
                 if save_non_package_modules:
                     sys.modules[name] = module
-                if spec.loader is not None:
+                if (loader := spec.loader) is not None:
                     try:
-                        spec.loader.exec_module(module)
+                        loader.exec_module(module)
                     except BaseException:
                         # cleanup partial module
                         if save_non_package_modules:
@@ -293,7 +318,7 @@ def find_directives_from_module(
         "RootPath",
         (
             Path(module.__spec__.origin).parent
-            if module.__spec__.origin
+            if module.__spec__ and module.__spec__.origin
             else Path(module.__name__.replace(".", os.sep))
         ).absolute(),
     )
@@ -358,7 +383,7 @@ def transpose_directives(
             if app_name := getattr(directive_tuple.module, "app_name", None):
                 return app_name
             # is an __init__
-            if Path(directive_tuple.module.__spec__.origin).stem == "__init__":
+            if Path(directive_tuple.module.__spec__.origin).stem == "__init__":  # type: ignore
                 return (
                     directive_tuple.relative.parts[0]
                     if len(directive_tuple.relative.parts) > 2

@@ -119,11 +119,47 @@ def test_cleanup(use_files, cleanup_imports):
         assert results
         leftovers = [k for k in sys.modules if "valid_system" in k]
         if not cleanup_imports:
-            assert leftovers
+            if use_files:
+                assert leftovers == [
+                    "valid_system.directives",
+                    "valid_system.directives.packaged_op3",
+                    "valid_system.directives.packaged_op3.base",
+                ]
+            else:
+                assert leftovers
             assert sys.modules["valid_system.directives"] is not sentinel
         else:
             assert leftovers == ["valid_system.directives"]
             assert sys.modules["valid_system.directives"] is sentinel
+    finally:
+        for k in list(sys.modules.keys()):
+            if "valid_system" in k:
+                del sys.modules[k]
+
+
+def _test_prechecker(module, loaded):
+    assert not loaded
+    return not module.__name__.endswith("packaged_op3")
+
+
+def test_module_prechecker():
+    for k in list(sys.modules.keys()):
+        if "valid_system" in k:
+            del sys.modules[k]
+    try:
+        path = Path(__file__).parent / "testdirectives" / "_modules_for_system_and_cleanup"
+        assert path.is_dir()
+        results = extract_directives_raw(
+            path,
+            patterns=["**/directives/[!_]*.py", "**/directives/*/__init__.py"],
+            cleanup_imports=False,
+            use_files=True,
+            module_prechecker=_test_prechecker,
+        )
+        assert results
+        leftovers = [k for k in sys.modules if "valid_system" in k]
+        assert leftovers == ["valid_system.directives"]
+        assert "packaged_op3" not in "".join(leftovers)
     finally:
         for k in list(sys.modules.keys()):
             if "valid_system" in k:
@@ -197,6 +233,8 @@ def test_find_directive_system(name, prefixed, app_name_func):
     assert result
 
 
+# stub3 not in directives folder, ignored_raise3 raises ignored Exception
+@pytest.mark.parametrize("name", ["stub3", "ignored_raise3"])
 @pytest.mark.parametrize("prefixed", [True, False])
 @pytest.mark.parametrize(
     "app_name_func",
@@ -205,8 +243,7 @@ def test_find_directive_system(name, prefixed, app_name_func):
         pytest.param(lambda tup: "valid_system", id="fixed"),
     ],
 )
-def test_find_not_directive_system(prefixed, app_name_func):
-    name = "stub3"
+def test_find_not_directive_system(name, prefixed, app_name_func):
     if prefixed:
         name = f"valid_system.{name}"
     with pytest.raises(SystemExit):
@@ -229,6 +266,8 @@ def test_find_directive_zipapp(name, prefixed, app_name_func, create_zipfile):
     assert result
 
 
+# stub4 not in directives folder, ignored_raise4 raises ignored Exception
+@pytest.mark.parametrize("name", ["stub4", "ignored_raise4"])
 @pytest.mark.parametrize("prefixed", [True, False])
 @pytest.mark.parametrize(
     "app_name_func",
@@ -237,8 +276,7 @@ def test_find_directive_zipapp(name, prefixed, app_name_func, create_zipfile):
         pytest.param(lambda tup: "valid_zipapp", id="fixed"),
     ],
 )
-def test_find_not_directive_zipapp(prefixed, app_name_func, create_zipfile):
-    name = "stub4"
+def test_find_not_directive_zipapp(name, prefixed, app_name_func, create_zipfile):
     if prefixed:
         name = f"valid_zipapp.{name}"
     with pytest.raises(SystemExit):

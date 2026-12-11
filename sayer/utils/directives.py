@@ -124,8 +124,10 @@ def _find_directives_from_path(
     root: RootPath | None = None,
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], Callable | None],
-    ignore1: Container[str],
-    ignore2: Container[str] = frozenset(),
+    module_prechecker: Callable[[ModuleType, bool], bool] | None,
+    ignore_exceptions: Container[Exception],
+    ignore_origins1: Container[str],
+    ignore_origins2: Container[str] = frozenset(),
     use_files: bool | None,
     global_prefix: str = "",
     cleanup_imports: bool,
@@ -181,8 +183,8 @@ def _find_directives_from_path(
             # no import happens
             if (
                 absolute_path_str in directives
-                or absolute_path_str in ignore1
-                or absolute_path_str in ignore2
+                or absolute_path_str in ignore_origins1
+                or absolute_path_str in ignore_origins2
             ):
                 continue
             if (
@@ -192,14 +194,19 @@ def _find_directives_from_path(
                 and found_module.__spec__.origin is spec.origin
             ):
                 module = found_module
+                if module_prechecker and not module_prechecker(module, True):
+                    continue
             elif ispkg:
-                module = importlib.util.module_from_spec(spec)
                 if count_parts is None:
                     count_parts = len(relative.parts)
                     if ispkg:
                         # packages have an injected /__init__.py
                         count_parts -= 1
                 restore_on_error = False
+                module = importlib.util.module_from_spec(spec)
+                if module_prechecker and not module_prechecker(module, False):
+                    continue
+                name = module.__name__
                 if (
                     cleanup_imports
                     and count_parts == amount_prefix_parts_plus_one
@@ -212,30 +219,39 @@ def _find_directives_from_path(
                 if (loader := spec.loader) is not None:
                     try:
                         loader.exec_module(module)
-                    except BaseException:
+                    except BaseException as exc:
                         # cleanup partial module
                         if restore_on_error:
                             _fail_restore_prefix(original_modules, name)
                         else:
                             sys.modules.pop(name, None)
-                        raise
+                        if isinstance(exc, ignore_exceptions):
+                            continue
+                        else:
+                            raise
             # check if it should be scanned for directives
             if not any(_match_path_against_glob(relative, pattern) for pattern in patterns):
                 continue
             # if neither already imported and same origin nor a package
             if module is None:
                 module = importlib.util.module_from_spec(spec)
+                if module_prechecker and not module_prechecker(module, False):
+                    continue
+                name = module.__name__
                 # save only when the module based directive scan is active
                 if save_non_package_modules:
                     sys.modules[name] = module
                 if (loader := spec.loader) is not None:
                     try:
                         loader.exec_module(module)
-                    except BaseException:
+                    except BaseException as exc:
                         # cleanup partial module
                         if save_non_package_modules:
                             del sys.modules[name]
-                        raise
+                        if isinstance(exc, ignore_exceptions):
+                            continue
+                        else:
+                            raise
             directive_obj = extractor_directive(module, relative)
             directives[absolute_path_str] = (
                 None
@@ -253,6 +269,8 @@ def find_directives_from_path(
     *,
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], DirectiveType | None],
+    module_prechecker: Callable[[ModuleType, bool], bool] | None = None,
+    ignore_exceptions: tuple[Exception, ...] = (ImportError,),
     ignore: Container[str] = frozenset(),
     use_files: bool | None = None,
     cleanup_imports: bool = True,
@@ -267,8 +285,15 @@ def find_directives_from_path(
         patterns (Collection[str]): Glob pattern to match.
         extractor_directive (Callable[[ModuleType, RelativePath], Callable | None]):
             Extractor for directives. Return Callable on success, `None` if no directive could be extracted.
+        module_prechecker (Optional[Callable[[ModuleType, bool], bool]]):
+            Check a module (second parameter is False = not loaded and not in sys.modules yet, True, a module from sys.modules is used)
+            if it is compatible and should be further considered.
+        ignore_exceptions (tuple[Exception, ...]):
+            Ignore exceptions when executing modules. The module still don't load and is ignored.
+            Defaults to `(ImportError,)`.
         ignore (Optional[Container[str]]):
-            Ignore additional full paths in string form for the extraction of directives.
+            Ignore additional full origins (files like paths) in string form
+            for the extraction of directives.
             Can be any container like a not transposed directive dict.
         use_files (bool | None): Force file based retrieval/module based retrieval of directives. `None` (default) for auto-selection.
         cleanup_imports (bool):
@@ -281,7 +306,9 @@ def find_directives_from_path(
         path,
         patterns=patterns,
         extractor_directive=extractor_directive,
-        ignore1=ignore,
+        module_prechecker=module_prechecker,
+        ignore_exceptions=ignore_exceptions,
+        ignore_origins1=ignore,
         use_files=use_files,
         cleanup_imports=cleanup_imports,
         save_non_package_modules=False,
@@ -293,6 +320,8 @@ def find_directives_from_module(
     *,
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], DirectiveType | None],
+    module_prechecker: Callable[[ModuleType, RelativePath, bool], bool] | None = None,
+    ignore_exceptions: tuple[Exception, ...] = (ImportError,),
     ignore: Container[str] = frozenset(),
 ) -> dict[str, DirectiveTuple | None]:
     """
@@ -305,8 +334,15 @@ def find_directives_from_module(
         patterns (Collection[str]): Glob pattern to match.
         extractor_directive (Callable[[ModuleType, RelativePath], Callable | None]):
             Extractor for directives. Return Callable on success, `None` if no directive could be extracted.
+        module_prechecker (Optional[Callable[[ModuleType, bool], bool]]):
+            Check a module (second parameter is False = not loaded and not in sys.modules yet, True, a module from sys.modules is used)
+            if it is compatible and should be further considered.
+        ignore_exceptions (tuple[Exception, ...]):
+            Ignore exceptions when executing modules. The module still don't load and is ignored.
+            Defaults to `(ImportError,)`.
         ignore (Optional[Container[str]]):
-            Ignore additional full paths in string form for the extraction of directives.
+            Ignore additional full origins (files like paths) in string form
+            for the extraction of directives.
             Can be any container like a not transposed directive dict.
     Returns:
         Dict mapping from file names to DirectiveTuple or `None` (no directive found).
@@ -331,8 +367,10 @@ def find_directives_from_module(
                 root=root,
                 patterns=patterns,
                 extractor_directive=extractor_directive,
-                ignore1=ignore,
-                ignore2=directives,
+                module_prechecker=module_prechecker,
+                ignore_exceptions=ignore_exceptions,
+                ignore_origins1=ignore,
+                ignore_origins2=directives,
                 use_files=False,
                 # inject the correct prefix
                 global_prefix=f"{module.__name__}.",

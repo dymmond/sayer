@@ -1,6 +1,15 @@
 # Release Notes
 
-## 0.8.3
+## 0.9.0
+
+### Added
+
+- Add `ignore_exceptions` and `module_prechecker` keyword parameters to `find_directives_from_path`
+  and `find_directives_from_module`.
+
+### Changed
+
+- Remove `get_version` function and import `__version__` from `sayer.__version__.py` direct.
 
 ### Fixed
 

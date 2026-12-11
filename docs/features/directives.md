@@ -118,8 +118,8 @@ directives = find_directives_from_path(
         "**/directives/operations/*/__init__.pyc",
     ],
     extractor_directive=extractor_directive,
+    # ignore paths
     ignore=internal_file_paths_to_not_collect,
-    # optionally
     # Walk over modules
     # use_files=False
     # Force walking over files, returns empty dict, when no files were found.
@@ -128,6 +128,11 @@ directives = find_directives_from_path(
     # use_files=None
     # Keep imported helper modules
     # cleanup_imports=False
+    #### Advanced ####
+    # Ignore certain modules before they are added
+    # module_prechecker=lambda module, is_loaded: is_loaded or not module.__name__.startswith("fooo")
+    # Ignore exceptions when loading files, by default only (ImportError, )
+    # ignore_exceptions = (ImportError, RuntimeError)
 )
 ```
 
@@ -168,6 +173,11 @@ directives = find_directives_from_module(
         "**/directives/operations/*/__init__.pyc",
     ],
     ignore=internal_file_paths_to_not_collect,
+    #### Advanced ####
+    # Ignore certain modules before they are added
+    # module_prechecker=lambda module, is_loaded: is_loaded or not module.__name__.startswith("fooo")
+    # Ignore exceptions when loading files, by default only (ImportError, )
+    # ignore_exceptions = (ImportError, RuntimeError)
 )
 ```
 
@@ -193,6 +203,42 @@ You can also jump to disconnected source folders (no valid path).
 `use_files=False`: Use globbing together with pkgutils.walk_packages(). This requires the path is importable by the standard importer.
 
 Recommendation: leave `use_files=None` (the default) to automatically select the file-based less-strict retrieval when possible (the path exists) and falling back to module walking.
+
+### module_prechecker
+
+This parameter takes an uninitialized module (when second parameter is `False`) without any attributes (except `__spec__`, ...) and returns `True` in case the module (including packages) should be further checked, otherwise `False`.
+When the second parameter is `True`, it is possible to check module attributes.
+
+**Example: ignore namespace packages**
+
+``` python
+def prechecker(module, is_loaded):
+    spec = module.__spec__
+    if spec.loader is None and spec.submodule_search_locations is not None:
+        # namespace package
+        return False
+    return True
+```
+
+**Example: ignore loaded modules but not packages**
+
+``` python
+def prechecker(module, is_loaded):
+    spec = module.__spec__
+    if spec.submodule_search_locations is not None:
+        # package
+        return True
+    return not is_loaded
+```
+
+**Example: check loaded modules for the Directive class**
+
+``` python
+def prechecker(module, is_loaded):
+    if not is_loaded:
+        return True
+    return hasattr(module, "Directive")
+```
 
 ## Transposing
 

@@ -17,6 +17,10 @@ F = TypeVar("F", bound=Callable[..., Any])
 success = object()
 
 
+class IgnoreModuleException(Exception):
+    pass
+
+
 class BaseDirective(ABC):
     __is_custom_directive__: ClassVar[bool] = True
     __display_in_cli__: ClassVar[bool] = False
@@ -77,6 +81,7 @@ def extract_directives_raw(
         "**/directives/operations/*/__init__.py",
     ),
     cleanup_imports: bool = True,
+    module_prechecker=None,
 ):
     return find_directives_from_path(
         path,
@@ -84,6 +89,8 @@ def extract_directives_raw(
         extractor_directive=extractor_directive,
         use_files=use_files,
         cleanup_imports=cleanup_imports,
+        ignore_exceptions=(ImportError, IgnoreModuleException),
+        module_prechecker=module_prechecker,
     )
 
 
@@ -98,6 +105,7 @@ def find_directive_system(directive: str | None, extractor_app_name: Any = None)
         "tests.testdirectives._modules_for_system_and_cleanup.valid_system",
         patterns=["**/directives/[!_]*.py", "**/directives/*/__init__.py"],
         extractor_directive=extractor_directive,
+        ignore_exceptions=(ImportError, IgnoreModuleException),
     )
     assert directives
     transposed = transpose_directives(
@@ -106,13 +114,17 @@ def find_directive_system(directive: str | None, extractor_app_name: Any = None)
     return directive_function_or_help(transposed, directive=directive)
 
 
-def find_directive_zipapp(directive: str | None, extractor_app_name: Any = None):
+def find_directive_zipapp(
+    directive: str | None, extractor_app_name: Any = None, module_prechecker: Any = None
+):
     import valid_zipapp
 
     directives = find_directives_from_module(
         valid_zipapp,
         patterns=["**/directives/[!_]*.pyc", "**/directives/*/__init__.pyc"],
         extractor_directive=extractor_directive,
+        ignore_exceptions=(ImportError, IgnoreModuleException),
+        module_prechecker=module_prechecker,
     )
     assert directives
     transposed = transpose_directives(

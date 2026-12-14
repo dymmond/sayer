@@ -4,7 +4,7 @@ import os
 import pkgutil
 import sys
 import types
-from collections.abc import Callable, Collection, Container, Generator, Mapping
+from collections.abc import Callable, Collection, Container, Generator, Iterable, Mapping
 from difflib import get_close_matches
 from itertools import chain
 from pathlib import Path
@@ -40,6 +40,28 @@ else:
 
     def _match_path_against_glob(path: Path, glob_pattern: str) -> bool:
         return path.full_match(glob_pattern)
+
+
+def _generate_module_based_mod_infos(
+    path: Iterable[str], prefix: str, *, _seen: set | None = None
+):
+    """Walker analog to walk_packages but without forcing imports."""
+
+    _seen: set[str] = set() if _seen is None else _seen
+
+    for info in pkgutil.iter_modules(path, prefix):
+        yield info
+        # now we either have the module in sys.modules or not
+
+        if info.ispkg and info.name in sys.modules:
+            paths = []
+            for p in getattr(sys.modules[info.name], "__path__", None) or []:
+                if p in _seen:
+                    continue
+                _seen.add(p)
+                paths.append(p)
+            if paths:
+                yield from _generate_module_based_mod_infos(paths, info.name + ".", _seen=_seen)
 
 
 def _generate_file_based_mod_infos(
@@ -153,7 +175,7 @@ def _find_directives_from_path(
     else:
         # maybe not resolvable, so just use absolute
         used_path = used_path.absolute()
-        iterable = pkgutil.walk_packages([path], prefix=global_prefix)
+        iterable = _generate_module_based_mod_infos([path], prefix=global_prefix)
     if root is None:
         root = cast("RootPath", used_path)
 
@@ -222,6 +244,7 @@ def _find_directives_from_path(
                     except BaseException as exc:
                         # cleanup partial module
                         if restore_on_error:
+                            restore_prefixes.remove(name)
                             _fail_restore_prefix(original_modules, name)
                         else:
                             sys.modules.pop(name, None)
@@ -320,7 +343,7 @@ def find_directives_from_module(
     *,
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], DirectiveType | None],
-    module_prechecker: Callable[[ModuleType, RelativePath, bool], bool] | None = None,
+    module_prechecker: Callable[[ModuleType, bool], bool] | None = None,
     ignore_exceptions: tuple[Exception, ...] = (ImportError,),
     ignore: Container[str] = frozenset(),
 ) -> dict[str, DirectiveTuple | None]:

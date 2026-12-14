@@ -119,7 +119,7 @@ def test_cleanup(use_files, cleanup_imports):
         assert results
         leftovers = [k for k in sys.modules if "valid_system" in k]
         if not cleanup_imports:
-            if use_files:
+            if use_files is not False:
                 assert leftovers == [
                     "valid_system.directives",
                     "valid_system.directives.packaged_op3",

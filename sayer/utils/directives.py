@@ -147,7 +147,7 @@ def _find_directives_from_path(
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], Callable | None],
     module_prechecker: Callable[[ModuleType, bool], bool] | None,
-    ignore_exceptions: Container[Exception],
+    ignore_exceptions: tuple[type[Exception], ...],
     ignore_origins1: Container[str],
     ignore_origins2: Container[str] = frozenset(),
     use_files: bool | None,
@@ -295,7 +295,7 @@ def find_directives_from_path(
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], DirectiveType | None],
     module_prechecker: Callable[[ModuleType, bool], bool] | None = None,
-    ignore_exceptions: tuple[Exception, ...] = (ImportError,),
+    ignore_exceptions: tuple[type[Exception], ...] = (ImportError,),
     ignore: Container[str] = frozenset(),
     use_files: bool | None = None,
     cleanup_imports: bool = True,
@@ -313,7 +313,7 @@ def find_directives_from_path(
         module_prechecker (Optional[Callable[[ModuleType, bool], bool]]):
             Check a module (second parameter is False = not loaded and not in sys.modules yet, True, a module from sys.modules is used)
             if it is compatible and should be further considered.
-        ignore_exceptions (tuple[Exception, ...]):
+        ignore_exceptions (tuple[type[Exception], ...]):
             Ignore exceptions when executing modules. The module still don't load and is ignored.
             Defaults to `(ImportError,)`.
         ignore (Optional[Container[str]]):
@@ -346,7 +346,7 @@ def find_directives_from_module(
     patterns: Collection[str],
     extractor_directive: Callable[[ModuleType, RelativePath], DirectiveType | None],
     module_prechecker: Callable[[ModuleType, bool], bool] | None = None,
-    ignore_exceptions: tuple[Exception, ...] = (ImportError,),
+    ignore_exceptions: tuple[type[Exception], ...] = (ImportError,),
     ignore: Container[str] = frozenset(),
 ) -> dict[str, DirectiveTuple | None]:
     """
@@ -362,7 +362,7 @@ def find_directives_from_module(
         module_prechecker (Optional[Callable[[ModuleType, bool], bool]]):
             Check a module (second parameter is False = not loaded and not in sys.modules yet, True, a module from sys.modules is used)
             if it is compatible and should be further considered.
-        ignore_exceptions (tuple[Exception, ...]):
+        ignore_exceptions (tuple[type[Exception], ...]):
             Ignore exceptions when executing modules. The module still don't load and is ignored.
             Defaults to `(ImportError,)`.
         ignore (Optional[Container[str]]):

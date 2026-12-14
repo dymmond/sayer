@@ -250,6 +250,7 @@ def test_find_not_directive_system(name, prefixed, app_name_func):
         find_directive_system(name, app_name_func)
 
 
+@pytest.mark.parametrize("module_prechecker", ["None", "loaded"])
 @pytest.mark.parametrize("name", ["hidden4", "shown4", "packaged_op4"])
 @pytest.mark.parametrize("prefixed", [True, False])
 @pytest.mark.parametrize(
@@ -259,10 +260,41 @@ def test_find_not_directive_system(name, prefixed, app_name_func):
         pytest.param(lambda tup: "valid_zipapp", id="fixed"),
     ],
 )
-def test_find_directive_zipapp(name, prefixed, app_name_func, create_zipfile):
+def test_find_directive_zipapp(module_prechecker, name, prefixed, app_name_func, create_zipfile):
     if prefixed:
         name = f"valid_zipapp.{name}"
-    result = find_directive_zipapp(name, app_name_func)
+    if module_prechecker == "loaded":
+        # must be loaded before
+        def _check_unloaded(module, loaded):
+            if module.__name__.endswith("directives"):
+                assert not loaded
+            if module.__name__.endswith("packaged_op4"):
+                assert not loaded
+            return True
+
+        # warmup
+        find_directive_zipapp(name, app_name_func, module_prechecker=_check_unloaded)
+        call_directives = False
+        call_packaged = False
+
+        # must be loaded before
+        def _check_loaded(module, loaded):
+            nonlocal call_packaged, call_directives
+            if module.__name__.endswith("directives"):
+                assert loaded
+                assert module.target
+                call_directives = True
+            if module.__name__.endswith("packaged_op4"):
+                assert loaded
+                assert module.target
+                call_packaged = True
+            return True
+
+        result = find_directive_zipapp(name, app_name_func, module_prechecker=_check_loaded)
+        assert call_directives
+        assert call_packaged
+    else:
+        result = find_directive_zipapp(name, app_name_func)
     assert result
 
 

@@ -263,6 +263,7 @@ def _find_directives_from_path(
                 name = module.__name__
                 # save only when the module based directive scan is active
                 if save_non_package_modules:
+                    restore_prefixes.add(name)
                     sys.modules[name] = module
                 if (loader := spec.loader) is not None:
                     try:
@@ -270,6 +271,7 @@ def _find_directives_from_path(
                     except BaseException as exc:
                         # cleanup partial module
                         if save_non_package_modules:
+                            restore_prefixes.remove(name)
                             del sys.modules[name]
                         if isinstance(exc, ignore_exceptions):
                             continue

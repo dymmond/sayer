@@ -114,7 +114,9 @@ def find_directive_system(directive: str | None, extractor_app_name: Any = None)
     return directive_function_or_help(transposed, directive=directive)
 
 
-def find_directive_zipapp(directive: str | None, extractor_app_name: Any = None):
+def find_directive_zipapp(
+    directive: str | None, extractor_app_name: Any = None, module_prechecker: Any = None
+):
     import valid_zipapp
 
     directives = find_directives_from_module(
@@ -122,6 +124,7 @@ def find_directive_zipapp(directive: str | None, extractor_app_name: Any = None)
         patterns=["**/directives/[!_]*.pyc", "**/directives/*/__init__.pyc"],
         extractor_directive=extractor_directive,
         ignore_exceptions=(ImportError, IgnoreModuleException),
+        module_prechecker=module_prechecker,
     )
     assert directives
     transposed = transpose_directives(

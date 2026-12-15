@@ -25,7 +25,6 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install hatch
           pip install -e ".[testing]"
 
       - name: Run benchmarks

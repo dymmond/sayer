@@ -41,7 +41,7 @@ jobs:
           path: ${{ env.pythonLocation }}
           key: ${{ runner.os }}-python-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-test-v02
       - name: "Install dependencies"
-        if: steps.cache.outputs.cache-hit != 'true' || steps.filters.outputs.src != 'true'
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pip install hatch
       - name: "Run linting checks"
@@ -52,4 +52,4 @@ jobs:
         if: steps.filters.outputs.src == 'true'
       - name: "Run tests"
         run: "hatch run test:test"
-        if: steps.filters.outputs.src == 'true'
+        if: steps.filters.outputs.src == 'true' || github.event.schedule != ''

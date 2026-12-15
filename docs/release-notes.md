@@ -9,7 +9,7 @@
 
 ### Changed
 
-- Remove `get_version` function and import `__version__` directly from `sayer.__version__.py`.
+- Remove `get_version` function and import `__version__` directly from `sayer.__version__`.
 
 ### Fixed
 

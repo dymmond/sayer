@@ -49,7 +49,7 @@ jobs:
         if: steps.filters.outputs.src == 'true'
       - name: "Run typing checks"
         run: "hatch run test:check_types"
-        if: steps.filters.outputs.src == 'true'
+        if: steps.filters.outputs.src == 'true' || github.event.schedule != ''
       - name: "Run tests"
         run: "hatch run test:test"
         if: steps.filters.outputs.src == 'true' || github.event.schedule != ''

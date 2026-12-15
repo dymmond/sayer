@@ -5,12 +5,8 @@ on:
   push:
     branches:
       - "main"
-    paths-ignore:
-      - "docs/**"
   pull_request:
     branches: ["main"]
-    paths-ignore:
-      - "docs/**"
   schedule:
     - cron: "0 0 * * *"
 
@@ -28,6 +24,17 @@ jobs:
         with:
           python-version: "${{ matrix.python-version }}"
           allow-prereleases: true
+      - uses: "dorny/paths-filter@v4"
+        id: filters
+        with:
+          filters: |
+            src:
+              - 'sayer/**'
+              - 'tests/**'
+              - 'scripts/**'
+              - 'docker-compose.yml'
+              - 'pyproject.toml'
+              - '.github/workflows/**'
       - uses: actions/cache@v6
         id: cache
         with:
@@ -36,10 +43,13 @@ jobs:
       - name: "Install dependencies"
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          pip install hatch virtualenv
+          pip install hatch
       - name: "Run linting checks"
         run: "hatch run lint"
+        if: steps.filters.outputs.src == 'true'
       - name: "Run typing checks"
         run: "hatch run test:check_types"
+        if: steps.filters.outputs.src == 'true' || github.event.schedule != ''
       - name: "Run tests"
         run: "hatch run test:test"
+        if: steps.filters.outputs.src == 'true' || github.event.schedule != ''
